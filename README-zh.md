@@ -5,7 +5,7 @@
 
 ![VS Code](https://img.shields.io/badge/VS%20Code-1.100%2B-007ACC?logo=visualstudiocode&logoColor=white)
 ![Godot](https://img.shields.io/badge/Godot-4.x-478CBF?logo=godotengine&logoColor=white)
-![Version](https://img.shields.io/badge/version-1.0.120-2ea44f)
+![Version](https://img.shields.io/badge/version-1.0.121-2ea44f)
 ![License](https://img.shields.io/badge/license-AGPL--3.0-blue)
 ![Stars](https://img.shields.io/github/stars/yanhuifair/Godot-Shader-For-VScode?style=flat-square)
 [![Marketplace](https://img.shields.io/badge/VS%20Code%20Marketplace-Install-blue?logo=visualstudio)](https://marketplace.visualstudio.com/items?itemName=fairyan.godot-shader-for-vscode)
@@ -43,6 +43,7 @@ Godot 4 着色器的完整语言支持 —— **28 个语言能力（Provider）
 - **编辑体验** —— on-type 格式化（自动对齐 `}`、规范化 `;`）、一键 Fix All，
   以及跨 include 的函数调用层次。
 - **注释/字符串感知的诊断** —— 23 条规则，绝不会因为注释、字符串或 `#if 0` 块里的文字而报错。
+- **真实引擎校验** —— 在临时工程里用 Godot 无头编译器校验当前着色器，把引擎真实的 `SHADER ERROR` 映射为诊断（包括被 include 的文件）。
 - **真正的格式化** —— switch/case 缩进、运算符空格、大括号风格、CRLF 保持。
 - **粘贴与拖拽自动补 include** —— 粘贴一段引用了别的 `.gdshaderinc` 符号的代码，
   会同时写入对应的 `#include`；把文件拖进编辑器也会自动插入 include 行。
@@ -229,6 +230,26 @@ uniform double value;                 // ❌ 无效类型 'double'（Godot 没�
 | 未使用的局部变量 | `float tmp = 1.0;` 从未使用 → 警告 |
 | 性能（严格模式） | fragment 里的 `discard` → 提示；循环里 `texture()` → 警告 |
 
+### 引擎校验（Godot 无头模式）
+
+静态诊断能抓住明显错误，但只有真实引擎才能告诉你着色器**是否能编译通过**。执行命令
+**Godot Shader: 用 Godot 引擎校验着色器**（或通过 `godot-shader.godot.autoValidate` 在保存后自动校验）
+时会执行与引擎相同的校验：
+
+- 定位 Godot 可执行文件（`godot-shader.godot.executable` → `$GODOT_BIN` → PATH 里的 `godot`/`godot4` →
+  macOS 下 `/Applications/Godot.app`），并用 `--version` 确认可用；
+- 在临时目录里搭建一个临时工程——当前着色器**以及所有传递性 `#include`**（含未保存的改动），
+  把每个 `#include` 行改写为扁平的相对路径；
+- 用严格超时运行 `godot --headless --path <临时目录> --script check.gd`；
+- 解析引擎的 `SHADER ERROR:` 输出，映射为真实诊断：当前文件的错误挂在当前文件上，
+  被 include 的文件的错误挂在那个 `.gdshaderinc` 上。
+
+引擎诊断与静态规则诊断在不同的诊断集合里（来源为 `godot`），互不干扰；完整的引擎输出
+也写入 **Godot Shader** 输出面板，方便排查。`.gdshaderinc` 片段不能直接校验——请校验
+包含它的着色器。
+
+校验完成后会显示确认信息或错误数。开启 `godot-shader.godot.autoValidate` 可在保存后静默校验。
+
 ### 格式化
 
 整篇与选区格式化，支持 switch/case、运算符空格、块注释保护，并保持文件行尾风格（CRLF 不会变成 LF）。
@@ -301,6 +322,7 @@ void fragment() { COLOR = vec4(wave(UV)); }        // 调用 wave
 | `Godot Shader: 显示输出面板` | — | include / 命令日志（点状态栏也会打开） |
 | `Godot Shader: 重建符号缓存` | — | 清空 include 与工作区符号缓存 |
 | `Godot Shader: 刷新着色器视图` | — | 刷新侧栏（视图标题栏也有按钮） |
+| `Godot Shader: 用 Godot 引擎校验着色器` | — | 无头运行真实 Godot 引擎，报告它的真实 `SHADER ERROR` |
 
 前三个命令同时出现在编辑器右键菜单里。
 
@@ -429,6 +451,9 @@ atan2(1.0, 2.0)               // 快速修复：改为 atan
 | `godot-shader.inlayHints.showParameterNames` | `true` | 是否显示参数名内联提示 |
 | `godot-shader.colorPicker.enabled` | `true` | 是否为颜色字面量显示取色器 |
 | `godot-shader.trace.includeResolution` | `false` | 在输出面板打印 `#include` 解析过程 |
+| `godot-shader.godot.executable` | `""` | 用于引擎校验的 Godot 可执行文件路径（留空则自动检测） |
+| `godot-shader.godot.autoValidate` | `false` | 保存后静默用引擎校验当前着色器 |
+| `godot-shader.godot.timeoutSeconds` | `60` | 无头引擎运行的超时时间（秒） |
 
 ---
 

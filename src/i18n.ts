@@ -395,6 +395,30 @@ zh['cat.Specular Model'] = '高光模型'; en['cat.Specular Model'] = 'Specular 
 zh['cat.Fog'] = '雾效'; en['cat.Fog'] = 'Fog';
 zh['cat.Vertex Transform'] = '顶点变换'; en['cat.Vertex Transform'] = 'Vertex Transform';
 zh['cat.Particles'] = '粒子'; en['cat.Particles'] = 'Particles';
+// Godot 引擎校验
+zh['godot.validating'] = '正在用 Godot 引擎校验着色器…';
+en['godot.validating'] = 'Validating shader with the Godot engine…';
+zh['godot.skip_inc'] = '当前文件是 .gdshaderinc 片段：请用 Godot 校验它所包含的 .gdshader';
+en['godot.skip_inc'] = 'This is a .gdshaderinc fragment — validate the .gdshader that includes it instead';
+zh['godot.not_found'] = '未找到 Godot 可执行文件。请配置 godot-shader.godot.executable 或把 godot 加到 PATH';
+en['godot.not_found'] = 'Godot not found. Set godot-shader.godot.executable or add godot to PATH';
+zh['godot.configured_not_found'] = '配置的 Godot 路径不存在: {0}';
+en['godot.configured_not_found'] = 'Configured Godot path not found: {0}';
+zh['godot.binary_unusable'] = 'Godot 可执行文件不可用: {0}';
+en['godot.binary_unusable'] = 'Godot binary is unusable: {0}';
+zh['godot.stage_failed'] = '无法为引擎校验准备临时工程';
+en['godot.stage_failed'] = 'Failed to stage a temporary project for Godot validation';
+zh['godot.load_failed'] = 'Godot 无法加载该着色器，校验失败';
+en['godot.load_failed'] = 'Godot could not load this shader — validation failed';
+zh['godot.clean'] = 'Godot 校验通过（{0}），着色器可编译';
+en['godot.clean'] = 'Godot validation passed ({0}) — shader compiles';
+zh['godot.errors'] = 'Godot 校验发现 {0} 个错误（{1}）';
+en['godot.errors'] = 'Godot found {0} error(s) ({1})';
+zh['godot.timeout'] = 'Godot 校验超时（{0} 秒）';
+en['godot.timeout'] = 'Godot validation timed out after {0}s';
+zh['godot.failed'] = 'Godot 校验失败: {0}';
+en['godot.failed'] = 'Godot validation failed: {0}';
+
 zh['cat.Alpha'] = '透明度'; en['cat.Alpha'] = 'Alpha';
 zh['cat.SSS Mode'] = '次表面散射'; en['cat.SSS Mode'] = 'SSS Mode';
 zh['cat.Sky'] = '天空'; en['cat.Sky'] = 'Sky';

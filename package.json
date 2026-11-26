@@ -2,7 +2,7 @@
 	"name": "godot-shader-for-vscode",
 	"displayName": "Godot Shader For VSCode",
 	"description": "The best Godot Shader development extension. 最佳的 Godot Shader 开发插件。",
-	"version": "1.0.120",
+	"version": "1.0.121",
 	"license": "AGPL-3.0",
 	"publisher": "FairYan",
 	"icon": "images/logo.png",
@@ -133,6 +133,23 @@
 					"type": "boolean",
 					"default": true,
 					"description": "%config.inlineCompletions%"
+				},
+				"godot-shader.godot.executable": {
+					"type": "string",
+					"default": "",
+					"description": "Path to the Godot executable used for headless shader validation (leave empty to auto-detect) / Godot 可执行文件路径（留空自动检测）"
+				},
+				"godot-shader.godot.autoValidate": {
+					"type": "boolean",
+					"default": false,
+					"description": "Validate the current shader with the Godot engine after saving / 保存后用 Godot 引擎校验当前着色器"
+				},
+				"godot-shader.godot.timeoutSeconds": {
+					"type": "number",
+					"default": 60,
+					"minimum": 10,
+					"maximum": 300,
+					"description": "Timeout (seconds) for the headless Godot validation run / Godot 无头校验的超时时间（秒）"
 				}
 			}
 		},
@@ -177,6 +194,12 @@
 				"command": "godotShader.revealLocation",
 				"title": "%cmd.revealLocation%",
 				"category": "Godot Shader"
+			},
+			{
+				"command": "godotShader.validateWithGodot",
+				"title": "%cmd.validateGodot%",
+				"category": "Godot Shader",
+				"icon": "$(check)"
 			}
 		],
 		"menus": {
@@ -221,6 +244,10 @@
 				},
 				{
 					"command": "godotShader.reloadSymbols"
+				},
+				{
+					"command": "godotShader.validateWithGodot",
+					"when": "editorLangId == godot-shader"
 				}
 			],
 			"view/title": [

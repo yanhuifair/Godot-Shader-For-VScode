@@ -5,7 +5,7 @@
 
 ![VS Code](https://img.shields.io/badge/VS%20Code-1.100%2B-007ACC?logo=visualstudiocode&logoColor=white)
 ![Godot](https://img.shields.io/badge/Godot-4.x-478CBF?logo=godotengine&logoColor=white)
-![Version](https://img.shields.io/badge/version-1.0.120-2ea44f)
+![Version](https://img.shields.io/badge/version-1.0.121-2ea44f)
 ![License](https://img.shields.io/badge/license-AGPL--3.0-blue)
 ![Stars](https://img.shields.io/github/stars/yanhuifair/Godot-Shader-For-VScode?style=flat-square)
 [![Marketplace](https://img.shields.io/badge/VS%20Code%20Marketplace-Install-blue?logo=visualstudio)](https://marketplace.visualstudio.com/items?itemName=fairyan.godot-shader-for-vscode)
@@ -46,6 +46,8 @@ Full language support for Godot 4 shaders — **28 language providers**, **162 b
   auto-fixable diagnostics, and a call hierarchy that walks helper functions across includes.
 - **Comment- and string-aware diagnostics** — 23 rules that never fire on text inside comments,
   strings or `#if 0` blocks.
+- **Real engine validation** — run the actual Godot headless compiler against the current shader
+  and surface its real `SHADER ERROR` diagnostics (current file *and* included files).
 - **Real formatting** — switch/case indentation, operator spacing, brace style, CRLF preservation.
 - **Include on paste & drop** — paste code that uses symbols from another `.gdshaderinc` and
   the `#include` is written for you; drop a file into the editor and the include line appears.
@@ -235,6 +237,29 @@ uniform double value;                 // ❌ Invalid type 'double' (not a Godot 
 | Unused locals | `float tmp = 1.0;` never used → warning |
 | Performance (strict mode) | `discard` in fragment → info; `texture()` inside a loop → warning |
 
+### Engine validation (headless Godot)
+
+Static diagnostics catch the obvious mistakes, but only the real engine can tell you whether the
+shader **actually compiles**. Command **Godot Shader: Validate Shader with Godot** (or run the check
+on save with `godot-shader.godot.autoValidate`) performs the same validation Godot itself does:
+
+- locates the Godot executable (`godot-shader.godot.executable` → `$GODOT_BIN` → `godot`/`godot4` on
+  PATH → `/Applications/Godot.app` on macOS), passes `--version` to confirm it is usable, then
+- stages a throwaway project in the temp directory — the current shader **plus every transitive
+  `#include`** (unsaved edits included) — rewrites each `#include` line to a flat relative path,
+- runs `godot --headless --path <temp> --script check.gd` with a strict timeout, and
+- parses the engine's `SHADER ERROR:` output and maps it into real diagnostics: errors in the
+  current file are attached to the file; errors in an included file are reported on that
+  `.gdshaderinc`.
+
+Diagnostics from the engine live in their own collection (source `godot`), so they do not mix with
+the static rules. The engine output is also written to the **Godot Shader** output panel for
+troubleshooting. `.gdshaderinc` fragments cannot be validated directly — validate the shader that
+includes them.
+
+After validating, you get a confirmation message (or the count of engine errors). Turn on
+`godot-shader.godot.autoValidate` to validate silently after every save.
+
 ### Formatting
 
 Full-document and range formatting with switch/case, operator spacing and block-comment protection.
@@ -310,6 +335,7 @@ void fragment() { COLOR = vec4(wave(UV)); }        // calls wave
 | `Godot Shader: Show Output Panel` | — | Include/command log — also opens when clicking the status bar |
 | `Godot Shader: Reload Symbol Caches` | — | Drop include & workspace symbol caches |
 | `Godot Shader: Refresh Shader View` | — | Refresh the sidebar (also a button in its title bar) |
+| `Godot Shader: Validate Shader with Godot` | — | Run the real Godot engine headlessly and report its actual `SHADER ERROR`s |
 
 The first three also appear in the editor context menu.
 
@@ -443,6 +469,9 @@ Every fixable diagnostic can also be applied in one go: run **Source Action… �
 | `godot-shader.inlayHints.showParameterNames` | `true` | Show inline parameter name hints |
 | `godot-shader.colorPicker.enabled` | `true` | Show the color picker for color literals |
 | `godot-shader.trace.includeResolution` | `false` | Log `#include` resolution to the output panel |
+| `godot-shader.godot.executable` | `""` | Path to the Godot executable for engine validation (empty = auto-detect) |
+| `godot-shader.godot.autoValidate` | `false` | Validate with the engine silently after every save |
+| `godot-shader.godot.timeoutSeconds` | `60` | Timeout for the headless engine run |
 
 ---
 

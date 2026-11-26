@@ -8,6 +8,7 @@ import { invalidateWorkspaceIncludes } from './workspace-includes';
 import { GODOT_SHADER_TYPE_DESCRIPTIONS } from './shader-data';
 import { GodotShaderWorkspaceSymbolProvider } from './features/workspace-symbols';
 import { ExpandedShaderProvider, expandIncludesCommand } from './features/expanded-preview';
+import type { GodotEngineCheckProvider } from './features/godot-check';
 
 export const COMMANDS = {
     expandIncludes: 'godotShader.expandIncludes',
@@ -16,7 +17,8 @@ export const COMMANDS = {
     showOutput: 'godotShader.showOutput',
     reloadSymbols: 'godotShader.reloadSymbols',
     revealLocation: 'godotShader.revealLocation',
-    refreshTree: 'godotShader.refreshTree'
+    refreshTree: 'godotShader.refreshTree',
+    validateWithGodot: 'godotShader.validateWithGodot'
 } as const;
 
 const LANGUAGE_ID = 'godot-shader';
@@ -28,7 +30,8 @@ export function registerCommands(
     context: vscode.ExtensionContext,
     outputChannel: vscode.OutputChannel,
     expandedProvider: ExpandedShaderProvider,
-    treeProvider?: { refresh(): void }
+    treeProvider?: { refresh(): void },
+    godotEngineCheck?: GodotEngineCheckProvider
 ): void {
     const push = (d: vscode.Disposable) => context.subscriptions.push(d);
 
@@ -146,5 +149,15 @@ export function registerCommands(
     // 7. 刷新侧栏
     push(vscode.commands.registerCommand(COMMANDS.refreshTree, () => {
         treeProvider?.refresh();
+    }));
+
+    // 8. Godot 引擎校验（与引擎一致的真实错误检查，见 godot-check.ts）
+    push(vscode.commands.registerCommand(COMMANDS.validateWithGodot, async () => {
+        const editor = vscode.window.activeTextEditor;
+        if (!editor || editor.document.languageId !== LANGUAGE_ID) {
+            void vscode.window.showWarningMessage(t('expand.need_shader_file'));
+            return;
+        }
+        await godotEngineCheck?.checkDocument(editor.document);
     }));
 }

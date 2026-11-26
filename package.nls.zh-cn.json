@@ -21,5 +21,6 @@
   "walkthrough.step.commands.title": "命令、侧栏与 @shader",
   "walkthrough.step.commands.desc": "展开 include、切换 shader_type、在侧栏查看参数，或在对话里直接提问。",
   "config.paste.autoInclude": "粘贴引用了其它 .gdshaderinc 符号的代码时，提供自动补 #include / Offer to add the matching #include when pasting code that uses symbols from other .gdshaderinc files",
-  "config.inlineCompletions": "为 #include 路径、shader_type 取值与 group_uniforms 名称提供内联（灰字）补全 / Show inline (ghost text) completions for #include paths, shader_type values and group_uniforms names"
+  "config.inlineCompletions": "为 #include 路径、shader_type 取值与 group_uniforms 名称提供内联（灰字）补全 / Show inline (ghost text) completions for #include paths, shader_type values and group_uniforms names",
+  "cmd.validateGodot": "用 Godot 引擎校验着色器"
 }

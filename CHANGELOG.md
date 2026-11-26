@@ -4,6 +4,24 @@ All notable changes to **Godot Shader for VS Code** are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 [Semantic Versioning](https://semver.org/).
 
+## [1.0.121] — 2026-11-27
+
+### Added
+
+- **Godot engine validation.** A new command — **Godot Shader: Validate Shader with Godot** — runs the
+  real Godot engine headlessly (`--headless` + a throwaway project containing the current shader
+  and every transitive `#include`, unsaved edits included) and maps the engine's actual
+  `SHADER ERROR:` output into real diagnostics — errors in the current file are attached to the
+  current file, errors inside an included file are reported on that `.gdshaderinc`. Engine
+  diagnostics live in their own collection (source `godot`), separate from the 23 static rules.
+  The error messages are the engine's own words, unchanged.
+
+  The Godot executable is resolved in order: `godot-shader.godot.executable` → `$GODOT_BIN` →
+  `godot`/`godot4` on PATH → `/Applications/Godot.app` on macOS. New settings:
+  `godot-shader.godot.executable`, `godot-shader.godot.autoValidate` (validate silently after each
+  save), `godot-shader.godot.timeoutSeconds`. `.gdshaderinc` fragments cannot be validated
+  directly — validate the shader that includes them.
+
 ## [1.0.120] — 2026-10-23
 
 ### Changed

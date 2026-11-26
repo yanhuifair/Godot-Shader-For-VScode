@@ -21,5 +21,6 @@
   "walkthrough.step.commands.title": "Commands, sidebar and @shader",
   "walkthrough.step.commands.desc": "Expand includes, switch shader_type, inspect uniforms in the sidebar or ask in chat.",
   "config.paste.autoInclude": "When pasting code that uses symbols from other .gdshaderinc files, offer to add the matching #include / 粘贴引用了其它 .gdshaderinc 符号的代码时，提供自动补 #include",
-  "config.inlineCompletions": "Show inline (ghost text) completions for #include paths, shader_type values and group_uniforms names / 为 #include 路径、shader_type 取值与 group_uniforms 名称提供内联（灰字）补全"
+  "config.inlineCompletions": "Show inline (ghost text) completions for #include paths, shader_type values and group_uniforms names / 为 #include 路径、shader_type 取值与 group_uniforms 名称提供内联（灰字）补全",
+  "cmd.validateGodot": "Validate Shader with Godot"
 }

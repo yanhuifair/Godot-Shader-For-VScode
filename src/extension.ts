@@ -35,6 +35,7 @@ import { t } from './i18n';
 import { invalidateIncludeCache, setIncludeLogger } from './include-graph';
 import { invalidateWorkspaceIncludes } from './workspace-includes';
 import { registerCommands, COMMANDS } from './commands';
+import { GodotEngineCheckProvider, setGodotCheckLogger } from './features/godot-check';
 import { ExpandedShaderProvider, EXPANDED_SCHEME } from './features/expanded-preview';
 
 export function activate(context: vscode.ExtensionContext) {
@@ -135,6 +136,12 @@ export function activate(context: vscode.ExtensionContext) {
     const diagnosticProvider = new GodotShaderDiagnosticProvider();
     diagnosticProvider.activate(context);
     push(diagnosticProvider); // 注册到 subscriptions，扩展停用时自动 dispose（清理防抖定时器与诊断集合）
+
+    // Godot 引擎校验（headless 运行真实 Godot 引擎，复现引擎自身的 SHADER ERROR 检查）
+    const godotCheckProvider = new GodotEngineCheckProvider();
+    godotCheckProvider.activate(context);
+    setGodotCheckLogger(outputChannel);
+    push(godotCheckProvider);
 
     // 函数签名
     push(vscode.languages.registerSignatureHelpProvider(LANG,
@@ -259,11 +266,24 @@ export function activate(context: vscode.ExtensionContext) {
         if (treeTimer && typeof treeTimer.unref === 'function') treeTimer.unref();
     }));
 
+    // 保存时自动用 Godot 引擎校验（默认关闭，见 godot-shader.godot.autoValidate）
+    let godotSaveTimer: NodeJS.Timeout | undefined;
+    push(vscode.workspace.onDidSaveTextDocument((doc) => {
+        if (doc.languageId !== 'godot-shader') return;
+        const enabled = vscode.workspace.getConfiguration('godot-shader').get<boolean>('godot.autoValidate', false);
+        if (!enabled) return;
+        if (godotSaveTimer) clearTimeout(godotSaveTimer);
+        godotSaveTimer = setTimeout(() => {
+            void godotCheckProvider.checkDocument(doc, { silent: true });
+        }, 1000);
+        if (typeof godotSaveTimer.unref === 'function') godotSaveTimer.unref();
+    }));
+
     // @shader 聊天参与者（/expand、/uniforms、/diagnostics、/docs）
     registerChatParticipant(context);
 
     // 命令（命令面板 / 右键菜单 / 快捷键）
-    registerCommands(context, outputChannel, expandedProvider, treeProvider);
+    registerCommands(context, outputChannel, expandedProvider, treeProvider, godotCheckProvider);
 }
 
 export function deactivate() {
