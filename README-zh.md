@@ -5,7 +5,7 @@
 
 ![VS Code](https://img.shields.io/badge/VS%20Code-1.100%2B-007ACC?logo=visualstudiocode&logoColor=white)
 ![Godot](https://img.shields.io/badge/Godot-4.x-478CBF?logo=godotengine&logoColor=white)
-![Version](https://img.shields.io/badge/version-1.0.121-2ea44f)
+![Version](https://img.shields.io/badge/version-1.0.122-2ea44f)
 ![License](https://img.shields.io/badge/license-AGPL--3.0-blue)
 ![Stars](https://img.shields.io/github/stars/yanhuifair/Godot-Shader-For-VScode?style=flat-square)
 [![Marketplace](https://img.shields.io/badge/VS%20Code%20Marketplace-Install-blue?logo=visualstudio)](https://marketplace.visualstudio.com/items?itemName=fairyan.godot-shader-for-vscode)
@@ -42,6 +42,8 @@ Godot 4 着色器的完整语言支持 —— **28 个语言能力（Provider）
   （命令面板 / 右键菜单 / `Ctrl+Alt+E`）。
 - **编辑体验** —— on-type 格式化（自动对齐 `}`、规范化 `;`）、一键 Fix All，
   以及跨 include 的函数调用层次。
+- **Godot 4.8 就绪** —— `texture_blit` 着色器、4.8 的 hint、`STREAMING_LOD` 与
+  AreaLight3D 内置变量，以及按类型校正的 render_mode 清单（与引擎实际接受的一致）。
 - **注释/字符串感知的诊断** —— 23 条规则，绝不会因为注释、字符串或 `#if 0` 块里的文字而报错。
 - **真实引擎校验** —— 在临时工程里用 Godot 无头编译器校验当前着色器，把引擎真实的 `SHADER ERROR` 映射为诊断（包括被 include 的文件）。
 - **真正的格式化** —— switch/case 缩进、运算符空格、大括号风格、CRLF 保持。
@@ -413,11 +415,11 @@ atan2(1.0, 2.0)               // 快速修复：改为 atan
 
 ### 代码片段
 
-共 65 个，按前缀分组（输入前缀后按 `Tab`）：
+共 66 个，按前缀分组（输入前缀后按 `Tab`）：
 
 | 前缀 | 插入内容 |
 |------|----------|
-| `shader-{canvas,spatial,sky,fog,particles}` | 最简着色器模板 |
+| `shader-{canvas,spatial,sky,fog,particles,texture-blit}` | 最简着色器模板 |
 | `shader-{canvas,spatial}-full` | 含全部段落的模板 |
 | `func-{vertex,fragment,light}`、`sky-func`、`fog-func` | 入口函数骨架 |
 | `uniform`、`uniform-{range,color,texture,filter}` | uniform 声明 |
@@ -434,6 +436,24 @@ atan2(1.0, 2.0)               // 快速修复：改为 atan
 | `fresnel`、`hemi-light`、`phong` | 光照片段 |
 | `comment`、`todo`、`fixme` | 注释块 |
 | `ifdef`、`ifndef`、`define` | 预处理器（会一并插入 `#endif`） |
+
+---
+
+## Godot 4.8 语法支持
+
+数据表按 Godot **4.8** 文档与引擎 `servers/rendering/shader_types.cpp` 对齐，4.8 工程开箱即用，
+补全、悬停、诊断、高亮都不会因为新语法误报：
+
+| 范围 | 覆盖内容 |
+|---|---|
+| `shader_type texture_blit` | `blit()`、`COLOR0`–`COLOR3`、`UV`、`MODULATE`、`FRAGCOORD`、`blend_*` 渲染模式（含 4.8 新增的 `blend_premul_alpha`） |
+| hint | `color_conversion_disabled`、`no_storage`、`no_editor` |
+| 内置变量 | `STREAMING_LOD`（4.8 纹理流式反馈）、`LIGHT_IS_AREA`、`LIGHT_AREA_DIFFUSE_MULTIPLIER`、`LIGHT_AREA_SPECULAR_MULTIPLIER`、`CLEARCOAT_ROUGHNESS`、`EXPOSURE` |
+| 采样器 | `isampler2D/2DArray/3D`、`usampler2D/2DArray/3D` |
+| 粒子 | 真实的内置变量名（`INDEX`、`NUMBER`、`DELTA`、`USERDATA1..6`、`COLLIDED`…），入口函数只有 `start()` / `process()` |
+| 渲染模式 | 按类型校正：`canvas_item` 只接受文档里的 10 项（写 `depth_draw_always` 现在会报错），`particles` 只接受 4 项 |
+
+旧版 4.x 工程不受影响 —— 语言本身没有删减，只是"某个类型能写哪些 render_mode"收紧到引擎真实接受的集合。
 
 ---
 
@@ -460,7 +480,7 @@ atan2(1.0, 2.0)               // 快速修复：改为 atan
 ## 环境要求
 
 - **VS Code 1.100** 及以上（用到了稳定的粘贴/拖拽编辑、内联补全与对话 API）
-- Godot **4.x** 的着色器语法（`shader_type` 风格，`.gdshader` / `.gdshaderinc`）
+- Godot **4.x** 的着色器语法，已按 **4.8** 校验（`shader_type` 风格，`.gdshader` / `.gdshaderinc`）
 - 不需要安装 Godot、不需要构建、不常驻后台 —— 纯静态分析
 
 ---

@@ -14,8 +14,7 @@ import {
     GODOT_SHADER_HINT_INFO,
     GODOT_SHADER_TYPE_INFO,
     GODOT_SHADER_KEYWORD_INFO,
-    getVariableShaderTypes
-} from '../shader-data';
+    getVariableShaderTypes, GODOT_SHADER_ENTRY_FUNCTIONS } from '../shader-data';
 import { t, td, getLang } from '../i18n';
 import { getShaderType, computeCodeOnlyLines, escapeRegExp } from '../utils';
 import { getDocIndex, buildDocIndex, dropDocIndex, DocIndex, VarSymbol, FuncSymbol, StructSymbol } from '../symbol-index';
@@ -128,14 +127,16 @@ function varKindLabel(keyword: string): string {
     }
 }
 
-/** 着色器入口函数 → 支持的类型 */
-const ENTRY_POINT_TYPES: Record<string, string[]> = {
-    'fragment': ['canvas_item', 'particles', 'spatial'],
-    'light': ['spatial'],
-    'sky': ['sky'],
-    'fog': ['fog'],
-    'vertex': ['canvas_item', 'particles', 'spatial']
-};
+/** 着色器入口函数 → 支持的类型（由 GODOT_SHADER_ENTRY_FUNCTIONS 反推，避免两处漂移） */
+const ENTRY_POINT_TYPES: Record<string, string[]> = (() => {
+    const map: Record<string, string[]> = {};
+    for (const [shaderType, funcs] of Object.entries(GODOT_SHADER_ENTRY_FUNCTIONS)) {
+        for (const fn of funcs) {
+            (map[fn] ??= []).push(shaderType);
+        }
+    }
+    return map;
+})();
 
 /** 悬停内容组装：统一版式，避免每个分支各写一套 markdown */
 class HoverDoc {
@@ -426,13 +427,7 @@ export class GodotShaderHoverProvider implements vscode.HoverProvider {
     }
 
     private shaderTypeKeywordHover(range: vscode.Range): vscode.Hover {
-        const shaderFuncMap: Record<string, string[]> = {
-            'canvas_item': ['fragment', 'vertex'],
-            'fog': ['fog'],
-            'particles': ['fragment', 'vertex'],
-            'sky': ['sky'],
-            'spatial': ['fragment', 'light', 'vertex']
-        };
+        const shaderFuncMap = GODOT_SHADER_ENTRY_FUNCTIONS;
         const doc = new HoverDoc()
             .title('shader_type')
             .text(td('shader_type', '声明着色器类型。必须为文件中的第一行。'))

@@ -327,6 +327,9 @@ export const EN_DESCRIPTIONS: Record<string, string> = {
     "vertex": "Vertex shader function. Modifies vertex position, normal, UV and other attributes.",
     "fragment": "Fragment shader function. Computes the final color for each pixel.",
     "light": "Light shader function. Custom lighting calculations (spatial only).",
+    "start": "Particle init function. Called once per particle to set initial position, velocity and color (particles only).",
+    "process": "Particle update function. Called every frame to advance particle state (particles only).",
+    "blit": "Texture blit function. Called per pixel by DrawableTexture2D.blit_rect() (texture_blit only).",
 
     // 附加标注
     "sampler_uniform_only": "Samplers are only valid in uniform declarations",

@@ -4,6 +4,42 @@ All notable changes to **Godot Shader for VS Code** are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 [Semantic Versioning](https://semver.org/).
 
+## [1.0.122] — 2026-11-28
+
+### Added
+
+- **Godot 4.8 support.** Tables are now aligned with the 4.8 shader reference and the engine's
+  `servers/rendering/shader_types.cpp`:
+  - new shader type **`texture_blit`** with its `blit()` entry function, `COLOR0`–`COLOR3`,
+    `UV`, `MODULATE`, `FRAGCOORD` and `blend_*` render modes (including 4.8's
+    `blend_premul_alpha`) — completion, hover, diagnostics, highlighting and a snippet all work;
+  - hints **`color_conversion_disabled`**, **`no_storage`**, **`no_editor`**;
+  - built-ins **`STREAMING_LOD`** (4.8 texture-streaming feedback; the docs also use
+    `STREAMING_UV`, both are accepted), **`LIGHT_IS_AREA`**,
+    **`LIGHT_AREA_DIFFUSE_MULTIPLIER`**, **`LIGHT_AREA_SPECULAR_MULTIPLIER`**,
+    **`CLEARCOAT_ROUGHNESS`**, **`EXPOSURE`**, plus `SHADOW_MODULATE`, canvas
+    `FRAGCOORD/UV/COLOR/VERTEX/NORMAL_MAP…` and sky `FRAGCOORD`;
+  - integer samplers **`isampler2D/2DArray/3D`** and **`usampler2D/2DArray/3D`**, previously
+    rejected as invalid types.
+
+### Fixed
+
+- **Particle shaders used non-existent built-in names.** `PARTICLE_INDEX`, `PARTICLE_LIFETIME`,
+  `PARTICLE_POSITION`… do not exist; the real ones are `INDEX`, `LIFETIME`, `DELTA`,
+  `NUMBER`, `RANDOM_SEED`, `USERDATA1..6`, `FLAG_EMIT_*`, `COLLIDED`, `COLLISION_*`,
+  `ATTRACTOR_FORCE`, `RESTART_*`. Completions and hovers now show the names the engine
+  actually provides.
+- **Particle entry points were wrong.** The extension expected `vertex()`/`fragment()` for
+  `shader_type particles`; the engine only calls `start()` and `process()`. The snippet was
+  wrong for the same reason.
+- **Per-type render modes were over-permissive.** `canvas_item` accepted `depth_draw_*`,
+  `cull_*`, `shadows_*`, `ambient_light_*`, `light_disabled`… which are not canvas modes at
+  all, while missing `blend_disabled`, `light_only` and `world_vertex_coords`; `particles`
+  accepted 17 modes instead of 4. Both lists now match the docs, so invalid modes are reported.
+- **Single source of truth for shader types / entry functions**: `GODOT_SHADER_SHADER_TYPES` and
+  `GODOT_SHADER_ENTRY_FUNCTIONS` replace five hard-coded copies across diagnostics, completion,
+  hover, inline completions and semantic tokens.
+
 ## [1.0.121] — 2026-11-27
 
 ### Added

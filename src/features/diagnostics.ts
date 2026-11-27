@@ -3,7 +3,10 @@
 
 import * as vscode from 'vscode';
 import * as fs from 'fs';
-import { GODOT_SHADER_BUILTINS, GODOT_SHADER_RENDER_MODES, GODOT_SHADER_HINTS, getVariableShaderTypes } from '../shader-data';
+import {
+    GODOT_SHADER_BUILTINS, GODOT_SHADER_RENDER_MODES, GODOT_SHADER_HINTS, getVariableShaderTypes,
+    GODOT_SHADER_TYPES, GODOT_SHADER_SHADER_TYPES, GODOT_SHADER_ENTRY_FUNCTIONS
+} from '../shader-data';
 import { t } from '../i18n';
 import { getProjectSourceFiles, getProjectSymbols, resolveIncludeUri } from '../include-graph';
 import { getDocIndex } from '../symbol-index';
@@ -148,7 +151,7 @@ export class GodotShaderDiagnosticProvider {
 
         let found = false;
         let shaderTypeLine = -1;
-        const validTypes = ['canvas_item', 'fog', 'particles', 'sky', 'spatial'];
+        const validTypes = GODOT_SHADER_SHADER_TYPES;
 
         for (let i = 0; i < lines.length; i++) {
             const line = lines[i].trim();
@@ -442,13 +445,8 @@ export class GodotShaderDiagnosticProvider {
     }
 
     private checkVariableDeclarations(lines: string[], diagnostics: vscode.Diagnostic[], document: vscode.TextDocument) {
-        // Godot 4 允许的 uniform 基础类型（含 depth / array / 3D / cube array 采样器）
-        const validTypes = ['bool', 'bvec2', 'bvec3', 'bvec4', 'float', 'int', 'ivec2', 'ivec3', 'ivec4',
-                           'mat2', 'mat3', 'mat4',
-                           'sampler2D', 'sampler2DArray', 'sampler2DArrayDepth', 'sampler2DDepth',
-                           'sampler3D', 'samplerCube', 'samplerCubeArray', 'samplerExternalOES',
-                           'uint', 'uvec2', 'uvec3', 'uvec4',
-                           'vec2', 'vec3', 'vec4'];
+        // uniform 可用类型 = 语言的全部数据类型（含 isampler/usampler 变体），单一数据源
+        const validTypes = GODOT_SHADER_TYPES;
 
         // 本文件与 include 里声明的 struct 同样是合法 uniform 类型（`uniform Light key_light;`）
         let structTypes: Set<string> | null = null;
@@ -508,8 +506,7 @@ export class GodotShaderDiagnosticProvider {
             'fvec2', 'fvec3', 'fvec4',
             'sampler1D', 'sampler3D', 'sampler1DShadow', 'sampler2DShadow',
             'samplerCubeShadow', 'sampler1DArray', 'sampler2DArrayShadow',
-            'isampler1D', 'isampler2D', 'isampler3D', 'isamplerCube',
-            'usampler1D', 'usampler2D', 'usampler3D', 'usamplerCube',
+            'isampler1D', 'isamplerCube', 'usampler1D', 'usamplerCube',
             'atomic_uint', 'patch', 'sample', 'subroutine',
             'common', 'partition', 'active', 'asm',
             'class', 'union', 'enum', 'typedef', 'template',
@@ -968,17 +965,9 @@ export class GodotShaderDiagnosticProvider {
         }
         if (!shaderType) return;
 
-        const funcMap: Record<string, string[]> = {
-            'canvas_item': ['fragment', 'vertex'],
-            'fog': ['fog'],
-            'particles': ['fragment', 'vertex'],
-            'sky': ['sky'],
-            'spatial': ['fragment', 'light', 'vertex']
-        };
-
-        const available = funcMap[shaderType] || [];
+        const available = GODOT_SHADER_ENTRY_FUNCTIONS[shaderType] || [];
         // 仅对 Godot 内置着色器入口函数名做校验，自定义 void 函数不在此列
-        const allShaderFuncs = ['fog', 'fragment', 'light', 'sky', 'vertex'];
+        const allShaderFuncs = Object.values(GODOT_SHADER_ENTRY_FUNCTIONS).flat();
 
         for (let i = 0; i < lines.length; i++) {
             const line = lines[i].trim();

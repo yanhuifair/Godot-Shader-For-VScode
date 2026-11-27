@@ -110,7 +110,8 @@ export function registerCommands(
             { label: 'spatial', snippet: 'Spatial Shader', description: t('cmd.template.spatial') },
             { label: 'sky', snippet: 'Sky Shader', description: t('cmd.template.sky') },
             { label: 'fog', snippet: 'Fog Shader', description: t('cmd.template.fog') },
-            { label: 'particles', snippet: 'Particles Shader', description: t('cmd.template.particles') }
+            { label: 'particles', snippet: 'Particles Shader', description: t('cmd.template.particles') },
+            { label: 'texture_blit', snippet: 'Texture Blit Shader', description: t('cmd.template.blit') }
         ];
 
         const picked = await vscode.window.showQuickPick(templates, {

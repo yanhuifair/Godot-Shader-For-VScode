@@ -5,7 +5,7 @@
 
 ![VS Code](https://img.shields.io/badge/VS%20Code-1.100%2B-007ACC?logo=visualstudiocode&logoColor=white)
 ![Godot](https://img.shields.io/badge/Godot-4.x-478CBF?logo=godotengine&logoColor=white)
-![Version](https://img.shields.io/badge/version-1.0.121-2ea44f)
+![Version](https://img.shields.io/badge/version-1.0.122-2ea44f)
 ![License](https://img.shields.io/badge/license-AGPL--3.0-blue)
 ![Stars](https://img.shields.io/github/stars/yanhuifair/Godot-Shader-For-VScode?style=flat-square)
 [![Marketplace](https://img.shields.io/badge/VS%20Code%20Marketplace-Install-blue?logo=visualstudio)](https://marketplace.visualstudio.com/items?itemName=fairyan.godot-shader-for-vscode)
@@ -44,6 +44,8 @@ Full language support for Godot 4 shaders — **28 language providers**, **162 b
   insert a template, reload symbol caches (command palette, context menu, `Ctrl+Alt+E`).
 - **Editing niceties** — on-type formatting (auto-align `}`, normalize `;`), Fix All for
   auto-fixable diagnostics, and a call hierarchy that walks helper functions across includes.
+- **Godot 4.8 ready** — `texture_blit` shaders, the 4.8 hints, `STREAMING_LOD` and the
+  AreaLight3D built-ins, plus per-type render-mode lists that match what the engine actually accepts.
 - **Comment- and string-aware diagnostics** — 23 rules that never fire on text inside comments,
   strings or `#if 0` blocks.
 - **Real engine validation** — run the actual Godot headless compiler against the current shader
@@ -430,11 +432,11 @@ Every fixable diagnostic can also be applied in one go: run **Source Action… �
 
 ### Snippets
 
-65 snippets, grouped by prefix (type the prefix, press `Tab`):
+66 snippets, grouped by prefix (type the prefix, press `Tab`):
 
 | Prefix | Inserts |
 |--------|---------|
-| `shader-{canvas,spatial,sky,fog,particles}` | Minimal shader template |
+| `shader-{canvas,spatial,sky,fog,particles,texture-blit}` | Minimal shader template |
 
 | `shader-{canvas,spatial}-full` | Template with every section |
 | `func-{vertex,fragment,light}`, `sky-func`, `fog-func` | Entry function stubs |
@@ -452,6 +454,26 @@ Every fixable diagnostic can also be applied in one go: run **Source Action… �
 | `fresnel`, `hemi-light`, `phong` | Lighting snippets |
 | `comment`, `todo`, `fixme` | Comment blocks |
 | `ifdef`, `ifndef`, `define` | Preprocessor (inserts `#endif` too) |
+
+---
+
+## Godot 4.8 language support
+
+The extension's tables are aligned with the Godot **4.8** shader reference (and the engine's
+`servers/rendering/shader_types.cpp`), so 4.8 projects get completion, hover, diagnostics and
+highlighting without a single false error:
+
+| Area | What is covered |
+|---|---|
+| `shader_type texture_blit` | `blit()`, `COLOR0`–`COLOR3`, `UV`, `MODULATE`, `FRAGCOORD`, `blend_*` render modes (incl. 4.8's `blend_premul_alpha`) |
+| Hints | `color_conversion_disabled`, `no_storage`, `no_editor` |
+| Built-ins | `STREAMING_LOD` (4.8 texture-streaming feedback), `LIGHT_IS_AREA`, `LIGHT_AREA_DIFFUSE_MULTIPLIER`, `LIGHT_AREA_SPECULAR_MULTIPLIER`, `CLEARCOAT_ROUGHNESS`, `EXPOSURE` |
+| Samplers | `isampler2D/2DArray/3D`, `usampler2D/2DArray/3D` |
+| Particles | the real built-in names (`INDEX`, `NUMBER`, `DELTA`, `USERDATA1..6`, `COLLIDED`, …) and `start()` / `process()` as the only entry points |
+| Render modes | per-type lists corrected: `canvas_item` accepts exactly its 10 documented modes (writing `depth_draw_always` now reports an error), `particles` exactly its 4 |
+
+Older 4.x projects are unaffected — nothing was removed from the language, only the per-type
+validation was tightened to what the engine actually accepts.
 
 ---
 
@@ -479,7 +501,7 @@ Every fixable diagnostic can also be applied in one go: run **Source Action… �
 
 - **VS Code 1.100** or newer (the extension uses the stable paste/drop-edit, inline-completion
   and chat APIs)
-- Godot **4.x** shader language (`shader_type`-style, `.gdshader` / `.gdshaderinc`)
+- Godot **4.x** shader language, verified against **4.8** (`shader_type`-style, `.gdshader` / `.gdshaderinc`)
 - No Godot installation, no build step, no background service — the extension is static analysis only
 
 ---

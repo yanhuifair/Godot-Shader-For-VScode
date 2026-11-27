@@ -82,16 +82,34 @@
 			"shader_type particles;",
 			"",
 			"// Uniforms",
-			"uniform float speed : hint_range(0.0, 10.0) = 1.0;",
+			"uniform float initial_speed : hint_range(0.0, 10.0) = 1.0;",
+			"uniform float lifetime : hint_range(0.1, 10.0) = 2.0;",
 			"",
-			"void vertex() {",
+			"void start() {",
 			"\t$0",
+			"\tVELOCITY = vec3(0.0, initial_speed, 0.0);",
+			"\tCUSTOM.y = 0.0;",
 			"}",
 			"",
-			"void fragment() {",
+			"void process() {",
+			"\tCUSTOM.y += DELTA / max(lifetime, 0.001);",
 			"}"
 		],
-		"description": "Basic Particles shader template"
+		"description": "Particles shader template (start / process)"
+	},
+	"Texture Blit Shader": {
+		"prefix": "shader-texture-blit",
+		"body": [
+			"shader_type texture_blit;",
+			"",
+			"uniform vec4 tint : source_color = vec4(1.0);",
+			"",
+			"void blit() {",
+			"\t$0",
+			"\tCOLOR0 = MODULATE * tint;",
+			"}"
+		],
+		"description": "Texture blit shader template (DrawableTexture2D)"
 	},
 	"Complete Canvas Item Shader": {
 		"prefix": "shader-canvas-full",

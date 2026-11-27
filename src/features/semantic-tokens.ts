@@ -3,7 +3,8 @@
 
 import * as vscode from 'vscode';
 import {
-    GODOT_SHADER_BUILTINS, GODOT_SHADER_TYPES, GODOT_SHADER_KEYWORDS, GODOT_SHADER_HINTS,
+    GODOT_SHADER_BUILTINS, GODOT_SHADER_TYPES,
+    GODOT_SHADER_SHADER_TYPES, GODOT_SHADER_KEYWORDS, GODOT_SHADER_HINTS,
     GODOT_SHADER_STENCIL_MODES, GODOT_SHADER_RENDER_MODES
 } from '../shader-data';
 import { computeCodeOnlyLines } from '../utils';
@@ -29,7 +30,7 @@ const tokenModifiers = [
 const legend = new vscode.SemanticTokensLegend(tokenTypes, tokenModifiers);
 
 /** shader_type 的合法取值（与诊断保持一致） */
-const shaderTypeValues = new Set(['canvas_item', 'spatial', 'sky', 'fog', 'particles']);
+const shaderTypeValues = new Set(GODOT_SHADER_SHADER_TYPES);
 /** 所有 render_mode 取值 */
 const renderModeSet = new Set<string>();
 for (const modes of Object.values(GODOT_SHADER_RENDER_MODES)) {

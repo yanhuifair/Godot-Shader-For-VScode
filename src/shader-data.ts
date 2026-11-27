@@ -22,6 +22,8 @@ interface BuiltinsMap {
     particles_output: Array<{name: string, type: string, description: string}>;
     light_input: Array<{name: string, type: string, description: string}>;
     light_output: Array<{name: string, type: string, description: string}>;
+    spatial_global: Array<{name: string, type: string, description: string}>;
+    texture_blit_input: Array<{name: string, type: string, description: string}>;
 }
 
 export const GODOT_SHADER_BUILTINS: BuiltinsMap = {
@@ -41,6 +43,11 @@ export const GODOT_SHADER_BUILTINS: BuiltinsMap = {
         { name: "RENDERER_FORWARD", type: "int", description: "Forward 渲染器常量（值为 3），Godot 4.3+" },
         { name: "IS_MULTIVIEW", type: "bool", description: "是否为立体（XR）输出（Godot 4.7+）" },
         { name: "IN_SHADOW_PASS", type: "bool", description: "是否在阴影贴图通道中渲染（Godot 4.7+），可用于阴影通道中差异化渲染" }
+    ],
+
+    // 仅 spatial 可用的全局变量
+    spatial_global: [
+        { name: "EXPOSURE", type: "float", description: "相机曝光系数（spatial 全局，只读）" }
     ],
     
     // 顶点着色器输入变量（只读）
@@ -173,7 +180,11 @@ export const GODOT_SHADER_BUILTINS: BuiltinsMap = {
         { name: "EMISSION", type: "vec3", description: "自发光颜色（可超过 (1,1,1) 用于 HDR）" },
         { name: "FOG", type: "vec4", description: "雾混合（使用 FOG.rgb 和 FOG.a）" },
         { name: "RADIANCE", type: "vec4", description: "环境贴图辐射度混合" },
-        { name: "IRRADIANCE", type: "vec4", description: "环境贴图辐照度混合" }
+        { name: "IRRADIANCE", type: "vec4", description: "环境贴图辐照度混合" },
+        { name: "CLEARCOAT_ROUGHNESS", type: "float", description: "清漆层粗糙度（写入即启用清漆）" },
+        // Godot 4.8：纹理流式加载的 LOD 反馈（引擎源码名 STREAMING_LOD，文档写作 STREAMING_UV）
+        { name: "STREAMING_LOD", type: "float", description: "纹理流式加载的 mip 层级反馈（Godot 4.8+）。自定义采样坐标时写入，帮助流式系统选层" },
+        { name: "STREAMING_UV", type: "float", description: "纹理流式加载反馈坐标（Godot 4.8 文档名，引擎源码为 STREAMING_LOD）" }
     ],
     
     // CanvasItem 着色器特有变量
@@ -194,7 +205,19 @@ export const GODOT_SHADER_BUILTINS: BuiltinsMap = {
         { name: "TEXTURE_PIXEL_SIZE", type: "vec2", description: "纹理像素大小" },
         { name: "CUSTOM0", type: "vec4", description: "自定义顶点数据通道 0" },
         { name: "CUSTOM1", type: "vec4", description: "自定义顶点数据通道 1" },
-        { name: "SHADOW_VERTEX", type: "vec2", description: "阴影顶点位置（写入以修改阴影）" }
+        { name: "SHADOW_VERTEX", type: "vec2", description: "阴影顶点位置（写入以修改阴影）" },
+        { name: "SHADOW_MODULATE", type: "vec4", description: "阴影调制颜色（light() 中可用）" },
+        { name: "FRAGCOORD", type: "vec4", description: "像素坐标（4.8 起 xy 为像素值，乘 SCREEN_PIXEL_SIZE 得 0..1）" },
+        { name: "SCREEN_UV", type: "vec2", description: "屏幕 UV 坐标" },
+        { name: "UV", type: "vec2", description: "纹理坐标（读写）" },
+        { name: "COLOR", type: "vec4", description: "顶点色 × 纹理色（读写）" },
+        { name: "VERTEX", type: "vec2", description: "顶点位置（像素坐标，读写）" },
+        { name: "LIGHT_VERTEX", type: "vec3", description: "光照用顶点位置（z 分量为高度）" },
+        { name: "NORMAL", type: "vec3", description: "法线（读写）" },
+        { name: "NORMAL_MAP", type: "vec3", description: "2D 法线贴图结果（写入则覆盖 NORMAL）" },
+        { name: "NORMAL_MAP_DEPTH", type: "float", description: "法线贴图深度缩放" },
+        { name: "POINT_SIZE", type: "float", description: "点绘制大小（vertex() 中可写）" },
+        { name: "MODEL_MATRIX", type: "mat4", description: "局部空间 → 世界空间" }
     ],
     
     // Sky 着色器全局变量
@@ -239,7 +262,8 @@ export const GODOT_SHADER_BUILTINS: BuiltinsMap = {
         { name: "QUARTER_RES_COLOR", type: "vec4", description: "四分之一分辨率子通道对应像素的颜色值" },
         { name: "COLOR", type: "vec3", description: "当前像素的输出颜色" },
         { name: "ALPHA", type: "float", description: "当前像素的输出 Alpha 值（仅子通道有效）" },
-        { name: "FOG", type: "vec4", description: "雾混合（使用 FOG.rgb 和 FOG.a）" }
+        { name: "FOG", type: "vec4", description: "雾混合（使用 FOG.rgb 和 FOG.a）" },
+        { name: "FRAGCOORD", type: "vec4", description: "当前像素坐标" }
     ],
     
     // Fog 着色器全局变量
@@ -263,33 +287,60 @@ export const GODOT_SHADER_BUILTINS: BuiltinsMap = {
     ],
     
     // Particles 着色器特有变量（输入）
+    // 粒子着色器输入（start() / process() 共用；名字按引擎 shader_types.cpp，不带 PARTICLE_ 前缀）
     particles_input: [
-        { name: "PARTICLE_INDEX", type: "uint", description: "粒子索引" },
-        { name: "PARTICLE_LIFETIME", type: "float", description: "粒子生命周期（归一化）" },
-        { name: "PARTICLE_START_LIFETIME", type: "float", description: "粒子起始生命周期" },
-        { name: "PARTICLE_POSITION", type: "vec3", description: "粒子位置（模型空间）" },
-        { name: "PARTICLE_VELOCITY", type: "vec3", description: "粒子速度（模型空间/秒）" },
-        { name: "PARTICLE_COLOR", type: "vec4", description: "粒子颜色" },
-        { name: "PARTICLE_CUSTOM", type: "vec4", description: "粒子自定义数据" },
-        { name: "PARTICLE_FLAG_ALIVE", type: "float", description: "粒子存活标志" },
-        { name: "PARTICLE_FLAG_DEAD", type: "float", description: "粒子死亡标志" },
-        { name: "PARTICLE_FLAG_CUSTOM", type: "float", description: "粒子自定义标志" },
-        { name: "PARTICLE_GLOBAL_AABB", type: "vec4", description: "粒子全局 AABB" },
-        { name: "EMISSION_TRANSFORM", type: "mat4", description: "发射变换矩阵（模型空间 → 世界空间）" }
+        { name: "INDEX", type: "uint", description: "粒子索引" },
+        { name: "NUMBER", type: "uint", description: "粒子总数" },
+        { name: "LIFETIME", type: "float", description: "粒子生命周期（秒）" },
+        { name: "DELTA", type: "float", description: "当前帧时间步长（秒）" },
+        { name: "AMOUNT_RATIO", type: "float", description: "当前发射量比例（0..1）" },
+        { name: "RANDOM_SEED", type: "uint", description: "随机种子" },
+        { name: "INTERPOLATE_TO_END", type: "float", description: "发射时在帧内的插值比例" },
+        { name: "EMISSION_TRANSFORM", type: "mat4", description: "发射器变换（非局部空间时使用）" },
+        { name: "EMITTER_VELOCITY", type: "vec3", description: "发射器自身速度" },
+        { name: "FLAG_EMIT_POSITION", type: "uint", description: "是否覆盖发射位置（位标志）" },
+        { name: "FLAG_EMIT_ROT_SCALE", type: "uint", description: "是否覆盖发射旋转/缩放" },
+        { name: "FLAG_EMIT_VELOCITY", type: "uint", description: "是否覆盖发射速度" },
+        { name: "FLAG_EMIT_COLOR", type: "uint", description: "是否覆盖发射颜色" },
+        { name: "FLAG_EMIT_CUSTOM", type: "uint", description: "是否覆盖发射的自定义数据" },
+        { name: "USERDATA1", type: "vec4", description: "自定义数据通道 1（可读写）" },
+        { name: "USERDATA2", type: "vec4", description: "自定义数据通道 2（可读写）" },
+        { name: "USERDATA3", type: "vec4", description: "自定义数据通道 3（可读写）" },
+        { name: "USERDATA4", type: "vec4", description: "自定义数据通道 4（可读写）" },
+        { name: "USERDATA5", type: "vec4", description: "自定义数据通道 5（可读写）" },
+        { name: "USERDATA6", type: "vec4", description: "自定义数据通道 6（可读写）" },
+        { name: "COLLIDED", type: "bool", description: "本帧是否发生碰撞（仅 process）" },
+        { name: "COLLISION_NORMAL", type: "vec3", description: "碰撞法线（仅 process）" },
+        { name: "COLLISION_DEPTH", type: "float", description: "碰撞穿透深度（仅 process）" },
+        { name: "ATTRACTOR_FORCE", type: "vec3", description: "吸引力受力（仅 process）" }
     ],
-    
-    // Particles 着色器特有变量（输出）
+
     particles_output: [
         { name: "COLOR", type: "vec4", description: "粒子颜色（读写）" },
         { name: "VELOCITY", type: "vec3", description: "粒子速度（读写）" },
         { name: "MASS", type: "float", description: "粒子质量（读写）" },
-        { name: "ACTIVE", type: "bool", description: "粒子是否活跃（读写）" },
-        { name: "RESTART", type: "bool", description: "粒子是否重新启动（读写）" },
-        { name: "CUSTOM", type: "vec4", description: "自定义粒子数据（读写）" },
+        { name: "ACTIVE", type: "bool", description: "粒子是否活跃（设为 false 可杀死粒子）" },
+        { name: "RESTART", type: "bool", description: "是否重新启动该粒子（仅 process）" },
+        { name: "CUSTOM", type: "vec4", description: "自定义粒子数据（读写，w 分量常存相位）" },
         { name: "TRANSFORM", type: "mat4", description: "粒子变换矩阵（读写）" },
-        { name: "LIFETIME", type: "float", description: "粒子生命周期" }
+        { name: "RESTART_POSITION", type: "bool", description: "发射时是否重置位置（仅 start）" },
+        { name: "RESTART_ROT_SCALE", type: "bool", description: "发射时是否重置旋转/缩放（仅 start）" },
+        { name: "RESTART_VELOCITY", type: "bool", description: "发射时是否重置速度（仅 start）" },
+        { name: "RESTART_COLOR", type: "bool", description: "发射时是否重置颜色（仅 start）" },
+        { name: "RESTART_CUSTOM", type: "bool", description: "发射时是否重置自定义数据（仅 start）" }
     ],
-    
+
+    // 纹理 blit 着色器（DrawableTexture2D）的 blit() 内置变量
+    texture_blit_input: [
+        { name: "FRAGCOORD", type: "vec4", description: "当前像素坐标（xy 像素，z 为深度）" },
+        { name: "UV", type: "vec2", description: "源纹理的 UV 坐标" },
+        { name: "MODULATE", type: "vec4", description: "调制颜色（乘到输出上）" },
+        { name: "COLOR0", type: "vec4", description: "颜色输出通道 0（读写）" },
+        { name: "COLOR1", type: "vec4", description: "颜色输出通道 1（读写）" },
+        { name: "COLOR2", type: "vec4", description: "颜色输出通道 2（读写）" },
+        { name: "COLOR3", type: "vec4", description: "颜色输出通道 3（读写）" }
+    ],
+
     // 光源内置变量（仅在 light 函数中可用 - 输入）
     light_input: [
         { name: "ALBEDO", type: "vec3", description: "基础反照率颜色（只读）" },
@@ -309,7 +360,13 @@ export const GODOT_SHADER_BUILTINS: BuiltinsMap = {
         { name: "SPECULAR_AMOUNT", type: "float", description: "高光系数（全向光/聚光灯为 2.0，方向光为 1.0）" },
         { name: "UV", type: "vec2", description: "第一套 UV 坐标（只读）" },
         { name: "UV2", type: "vec2", description: "第二套 UV 坐标（只读）" },
-        { name: "VIEW", type: "vec3", description: "从片段到相机的归一化向量 / 视图空间（只读）" }
+        { name: "VIEW", type: "vec3", description: "从片段到相机的归一化向量 / 视图空间（只读）" },
+        { name: "FRAGCOORD", type: "vec4", description: "当前像素坐标（x/y 屏幕位置，z 为深度）" },
+        { name: "VIEWPORT_SIZE", type: "vec2", description: "视口大小（像素）" },
+        // AreaLight3D（4.x）
+        { name: "LIGHT_IS_AREA", type: "bool", description: "当前光照是否为 AreaLight3D" },
+        { name: "LIGHT_AREA_DIFFUSE_MULTIPLIER", type: "vec3", description: "AreaLight3D 的漫反射倍率（缩放漫反射贡献）" },
+        { name: "LIGHT_AREA_SPECULAR_MULTIPLIER", type: "vec3", description: "AreaLight3D 的高光倍率（缩放高光贡献）" }
     ],
     
     // 光源内置变量（输出，spatial light() 中可写）
@@ -493,8 +550,26 @@ export const GODOT_SHADER_TYPES = [
     "mat2", "mat3", "mat4",
     // 采样器：Godot 4 支持 3D / CubeArray / Depth 变体
     "sampler2D", "sampler2DArray", "sampler2DDepth", "sampler2DArrayDepth",
-    "sampler3D", "samplerCube", "samplerCubeArray", "samplerExternalOES"
+    "sampler3D", "samplerCube", "samplerCubeArray", "samplerExternalOES",
+    // 整数/无符号采样器（与 GLSL 一致，读取整数纹理；Godot 4 一直支持，之前漏收录）
+    "isampler2D", "isampler2DArray", "isampler3D",
+    "usampler2D", "usampler2DArray", "usampler3D"
 ];
+
+/** 所有合法的 shader_type 取值（引擎 servers/rendering/shader_types.cpp 的 shader_types_list） */
+export const GODOT_SHADER_SHADER_TYPES: string[] = [
+    'spatial', 'canvas_item', 'particles', 'sky', 'fog', 'texture_blit'
+];
+
+/** 各 shader_type 的入口函数（引擎按名字调用，改名即失效） */
+export const GODOT_SHADER_ENTRY_FUNCTIONS: {[key: string]: string[]} = {
+    'spatial': ['vertex', 'fragment', 'light'],
+    'canvas_item': ['vertex', 'fragment', 'light'],
+    'particles': ['start', 'process'],
+    'sky': ['sky'],
+    'fog': ['fog'],
+    'texture_blit': ['blit']
+};
 
 export const GODOT_SHADER_KEYWORDS = [
     "shader_type", "render_mode", "stencil_mode",
@@ -541,7 +616,10 @@ export const GODOT_SHADER_KEYWORD_INFO: {[key: string]: {category: string, desc:
     'fragment': { category: 'Shader Function', desc: '片段着色器函数。用于计算每个像素的最终颜色。' },
     'light': { category: 'Shader Function', desc: '光照着色器函数。用于自定义光照计算（仅 spatial）。' },
     'sky': { category: 'Shader Function', desc: '天空着色器函数。用于渲染程序化天空。' },
-    'fog': { category: 'Shader Function', desc: '雾效着色器函数。用于自定义体积雾效果。' }
+    'fog': { category: 'Shader Function', desc: '雾效着色器函数。用于自定义体积雾效果。' },
+    'start': { category: 'Shader Function', desc: '粒子初始化函数。粒子生成时调用一次，用于设置初始位置、速度、颜色（仅 particles）。' },
+    'process': { category: 'Shader Function', desc: '粒子更新函数。每帧调用，用于推进粒子状态（仅 particles）。' },
+    'blit': { category: 'Shader Function', desc: '纹理 blit 函数。DrawableTexture2D 的 blit_rect() 逐像素调用（仅 texture_blit）。' }
 };
 
 export const GODOT_SHADER_HINTS = [
@@ -566,7 +644,11 @@ export const GODOT_SHADER_HINTS = [
     // Repeat
     "repeat_enable", "repeat_disable",
     // Instance
-    "instance_index"
+    "instance_index",
+    // 颜色转换（Godot 4.8）
+    "color_conversion_disabled",
+    // 存储 / 编辑器可见性（Godot 4.8）
+    "no_storage", "no_editor"
 ];
 
 // ============================================================================
@@ -575,25 +657,16 @@ export const GODOT_SHADER_HINTS = [
 
 // 各 shader_type 有效的 render_mode 选项（字母序：canvas_item → fog → particles → sky → spatial）
 export const GODOT_SHADER_RENDER_MODES: {[key: string]: string[]} = {
+    // 4.8 文档 Render modes 表：只有这 10 项
     'canvas_item': [
-        'blend_mix', 'blend_add', 'blend_sub', 'blend_mul', 'blend_premul_alpha',
-        'depth_draw_never', 'depth_draw_always', 'depth_draw_alpha_prepass',
-        'cull_disabled', 'cull_front', 'cull_back',
-        'light_disabled', 'light_enabled',
-        'shadows_disabled', 'shadows_enabled',
-        'ambient_light_disabled', 'ambient_light_enabled',
-        'unshaded',
-        'skip_vertex_transform',
-        'do_not_delay_visibility'
+        'blend_mix', 'blend_add', 'blend_sub', 'blend_mul', 'blend_premul_alpha', 'blend_disabled',
+        'unshaded', 'light_only',
+        'skip_vertex_transform', 'world_vertex_coords'
     ],
+
     'fog': [],
-    'particles': [
-        'blend_mix', 'blend_add', 'blend_sub', 'blend_mul', 'blend_premul_alpha',
-        'depth_draw_never', 'depth_draw_always', 'depth_draw_opaque',
-        'cull_disabled', 'cull_front', 'cull_back',
-        'disable_force', 'disable_velocity', 'collision_use_scale', 'particle_collisions_use_depth',
-        'particle_collisions_disabled', 'particle_collisions_enabled'
-    ],
+    // 4.8 文档：粒子着色器只有这 4 项（混合/深度/剔除靠材质，不是 render_mode）
+    'particles': ['keep_data', 'disable_force', 'disable_velocity', 'collision_use_scale'],
     'sky': ['use_half_res_pass', 'use_quarter_res_pass', 'disable_fog'],
     'spatial': [
         'blend_mix', 'blend_add', 'blend_sub', 'blend_mul', 'blend_premul_alpha',
@@ -608,6 +681,10 @@ export const GODOT_SHADER_RENDER_MODES: {[key: string]: string[]} = {
         'sss_mode_skin', 'particle_trails',
         'alpha_to_coverage', 'alpha_to_coverage_and_one',
         'wireframe', 'debug_shadow_splits'
+    ],
+    // 纹理 blit 着色器（DrawableTexture2D）：4.8 新增 blend_premul_alpha
+    'texture_blit': [
+        'blend_mix', 'blend_add', 'blend_sub', 'blend_mul', 'blend_disabled', 'blend_premul_alpha'
     ]
 };
 
@@ -619,6 +696,7 @@ export const GODOT_SHADER_RENDER_MODE_DESCRIPTIONS: {[key: string]: {desc: strin
     'blend_sub': { desc: '减法混合模式', detail: 'Blend Mode' },
     'blend_mul': { desc: '乘法混合模式', detail: 'Blend Mode' },
     'blend_premul_alpha': { desc: '预乘 Alpha 混合模式（全透明=加法，全不透明=混合）', detail: 'Blend Mode' },
+    'blend_disabled': { desc: '禁用混合，颜色（含 alpha）原样写入', detail: 'Blend Mode' },
     // 深度
     'depth_draw_never': { desc: '从不绘制深度', detail: 'Depth' },
     'depth_draw_always': { desc: '始终绘制深度（不透明和透明）', detail: 'Depth' },
@@ -634,6 +712,7 @@ export const GODOT_SHADER_RENDER_MODE_DESCRIPTIONS: {[key: string]: {desc: strin
     'cull_back': { desc: '剔除背面（默认）', detail: 'Culling' },
     // 光照
     'unshaded': { desc: '仅显示反照率，不进行光照/着色计算，渲染更快', detail: 'Shading' },
+    'light_only': { desc: '只绘制光照通道（物体仅在被光照到的区域可见）', detail: 'Shading' },
     'vertex_lighting': { desc: '使用顶点光照而非逐像素光照', detail: 'Shading' },
     'light_disabled': { desc: '禁用光照', detail: 'Shading' },
     'light_enabled': { desc: '启用光照', detail: 'Shading' },
@@ -658,6 +737,7 @@ export const GODOT_SHADER_RENDER_MODE_DESCRIPTIONS: {[key: string]: {desc: strin
     'ensure_correct_normals': { desc: '当对非均匀缩放的网格应用时使用（当前未实现）', detail: 'Vertex Transform' },
     // 粒子
     'particle_trails': { desc: '在粒子几何体上使用时启用轨迹', detail: 'Particles' },
+    'keep_data': { desc: '重启时不清理上一帧的粒子数据', detail: 'Particles' },
     'disable_force': { desc: '禁用粒子受力（重力等），粒子位置仍由速度推进', detail: 'Particles' },
     'disable_velocity': { desc: '禁用粒子速度积分，位置完全由自定义逻辑控制', detail: 'Particles' },
     'collision_use_scale': { desc: '粒子碰撞时按缩放比例计算', detail: 'Particles' },
@@ -709,7 +789,8 @@ export const GODOT_SHADER_TYPE_DESCRIPTIONS: {[key: string]: {category: string, 
     'fog': { category: 'Fog', desc: '用于体积雾效果的着色器。可以控制雾的颜色、密度、发光等属性。需要配合 FogVolume 节点使用。' },
     'particles': { category: 'Particles', desc: '用于粒子系统的着色器。可以控制粒子的位置、颜色、大小等属性。需要配合 Particles 或 CPUParticles 节点使用。' },
     'sky': { category: 'Sky', desc: '用于渲染天空的着色器。可以访问 EYEDIR、SCREEN_UV、SKY_COORDS 等天空特有变量。用于创建动态天空、全景天空等效果。' },
-    'spatial': { category: '3D', desc: '用于 3D 渲染的着色器。支持顶点变换、光照计算、阴影等 3D 功能。适用于 MeshInstance3D、CSG 等 3D 节点。' }
+    'spatial': { category: '3D', desc: '用于 3D 渲染的着色器。支持顶点变换、光照计算、阴影等 3D 功能。适用于 MeshInstance3D、CSG 等 3D 节点。' },
+    'texture_blit': { category: 'Texture', desc: '用于 DrawableTexture2D 的 blit 操作的着色器。只有 blit() 一个入口函数，可读写 COLOR0..3、UV、MODULATE。' }
 };
 
 // Godot Shader 类型描述
@@ -741,13 +822,20 @@ export const GODOT_SHADER_TYPE_INFO: {[key: string]: {category: string, desc: st
     'sampler2DArrayDepth': { category: 'Sampler', desc: '2D 深度纹理数组采样器。只能用于 uniform 声明。' },
     'sampler3D': { category: 'Sampler', desc: '3D 纹理（体积纹理）采样器，配合 Texture3D 使用。只能用于 uniform 声明。' },
     'samplerCubeArray': { category: 'Sampler', desc: '立方体贴图数组采样器，索引为 vec4（xyz 方向 + w 层号）。只能用于 uniform 声明。' },
-    'samplerExternalOES': { category: 'Sampler', desc: '外部 OES 纹理采样器（Android/移动平台）。只能用于 uniform 声明。' }
+    'samplerExternalOES': { category: 'Sampler', desc: '外部 OES 纹理采样器（Android/移动平台）。只能用于 uniform 声明。' },
+    'isampler2D': { category: 'Integer Sampler', desc: '2D 纹理采样器，读取有符号整数（ivec4）。配合 texelFetch 读取纹素。' },
+    'isampler2DArray': { category: 'Integer Sampler', desc: '2D 纹理数组采样器，读取有符号整数。' },
+    'isampler3D': { category: 'Integer Sampler', desc: '3D 纹理采样器，读取有符号整数。' },
+    'usampler2D': { category: 'Unsigned Sampler', desc: '2D 纹理采样器，读取无符号整数（uvec4）。' },
+    'usampler2DArray': { category: 'Unsigned Sampler', desc: '2D 纹理数组采样器，读取无符号整数。' },
+    'usampler3D': { category: 'Unsigned Sampler', desc: '3D 纹理采样器，读取无符号整数。' }
 };
 
 // Godot Shader hint 描述（基于 Godot 4.x 官方文档）
 export const GODOT_SHADER_HINT_INFO: {[key: string]: {category: string, desc: string}} = {
     // Color
     'source_color': { category: 'Color', desc: '标记为 sRGB 颜色数据（vec3/vec4/sampler2D 可用）。Forward+/Mobile 必需' },
+    'color_conversion_disabled': { category: 'Color', desc: '保持输入的 sRGB 色彩空间，不做 sRGB→线性转换（Godot 4.8+，必须写在 source_color 之后）' },
     // Texture defaults
     'hint_default_white': { category: 'Texture Hint', desc: '纹理默认值为白色' },
     'hint_default_black': { category: 'Texture Hint', desc: '纹理默认值为黑色' },
@@ -784,6 +872,9 @@ export const GODOT_SHADER_HINT_INFO: {[key: string]: {category: string, desc: st
     'repeat_disable': { category: 'Repeat', desc: '禁用纹理重复（钳制边缘）' },
     // Instance
     'instance_index': { category: 'Instance', desc: '指定 per-instance uniform 索引 (0-15)' },
+    // Storage / editor visibility（Godot 4.8）
+    'no_storage': { category: 'Storage', desc: '不把该 uniform 的值保存进 ShaderMaterial 资源（等价于 GDScript 里禁用 PROPERTY_USAGE_STORAGE）' },
+    'no_editor': { category: 'Storage', desc: '检查器里不显示该 uniform（等价于 GDScript 里禁用 PROPERTY_USAGE_EDITOR）' },
 };
 
 // ============================================================================
@@ -798,6 +889,8 @@ export const categoryShaderTypes: {[key: string]: string[]} = {
     'fragment_output': ['spatial'],
     'global': ['canvas_item', 'fog', 'particles', 'sky', 'spatial'],
     'light_input': ['spatial'],
+    'spatial_global': ['spatial'],
+    'texture_blit_input': ['texture_blit'],
     'light_output': ['spatial'],
     'particles_input': ['particles'],
     'particles_output': ['particles'],
@@ -851,7 +944,7 @@ export const GODOT_SHADER_KEYWORD_SET: Set<string> = new Set(GODOT_SHADER_KEYWOR
  * 它们不会被任何代码"引用"，也不允许重命名 —— 所有相关功能共用这一份清单。
  */
 export const GODOT_SHADER_ENTRY_POINTS: Set<string> = new Set([
-    'vertex', 'fragment', 'light', 'start', 'process', 'sky', 'fog'
+    'vertex', 'fragment', 'light', 'start', 'process', 'sky', 'fog', 'blit'
 ]);
 
 /** GLSL 内置函数名集合（供 rename 复用） */

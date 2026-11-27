@@ -5,7 +5,8 @@ import * as vscode from 'vscode';
 import { 
     GODOT_SHADER_BUILTINS_MASTER,
     GODOT_SHADER_FUNCTIONS, 
-    GODOT_SHADER_TYPES, 
+    GODOT_SHADER_TYPES,
+    GODOT_SHADER_ENTRY_FUNCTIONS, 
     GODOT_SHADER_KEYWORDS,
     GODOT_SHADER_HINTS,
     GODOT_SHADER_RENDER_MODES,
@@ -735,29 +736,27 @@ export class GodotShaderCompletionProvider implements vscode.CompletionItemProvi
         const cached = cachedShaderFuncCompletions.get(shaderType);
         if (cached) return cached;
 
-        // 根据 shader_type 显示可用的函数
-        const availableFunctions: {[key: string]: string[]} = {
-            'canvas_item': ['fragment', 'vertex'],
-            'fog': ['fog'],
-            'particles': ['fragment', 'vertex'],
-            'sky': ['sky'],
-            'spatial': ['fragment', 'light', 'vertex']
-        };
-        
-        const funcs = availableFunctions[shaderType] || ['fragment', 'vertex'];
+        // 根据 shader_type 显示可用的函数（单一数据源）
+        const funcs = GODOT_SHADER_ENTRY_FUNCTIONS[shaderType] || ['fragment', 'vertex'];
         const zhDesc: {[key: string]: string} = {
             'vertex': '顶点着色器函数 - 处理顶点位置和属性',
             'fragment': '片段着色器函数 - 计算每个像素的颜色',
             'light': '光照着色器函数 - 自定义光照计算（仅 spatial）',
             'sky': '天空着色器函数 - 渲染程序化天空',
-            'fog': '雾效着色器函数 - 体积雾效果'
+            'fog': '雾效着色器函数 - 体积雾效果',
+            'start': '粒子初始化函数 - 设置粒子初始状态（仅 particles）',
+            'process': '粒子更新函数 - 每帧推进粒子状态（仅 particles）',
+            'blit': '纹理 blit 函数 - 处理 DrawableTexture2D 的 blit（仅 texture_blit）'
         };
         const enDesc: {[key: string]: string} = {
             'vertex': 'Vertex shader function - processes vertex position and attributes',
             'fragment': 'Fragment shader function - computes the color for each pixel',
             'light': 'Light shader function - custom lighting calculations (spatial only)',
             'sky': 'Sky shader function - renders procedural sky',
-            'fog': 'Fog shader function - volumetric fog effects'
+            'fog': 'Fog shader function - volumetric fog effects',
+            'start': 'Particle init function - sets the initial particle state (particles only)',
+            'process': 'Particle update function - advances particles every frame (particles only)',
+            'blit': 'Texture blit function - handles DrawableTexture2D blits (texture_blit only)'
         };
         
         const items = funcs.map(func => {

@@ -4,9 +4,10 @@
 import * as vscode from 'vscode';
 import { getWorkspaceIncludeFiles, toIncludePath } from '../workspace-includes';
 import { computeCodeOnlyLines } from '../utils';
+import { GODOT_SHADER_SHADER_TYPES } from '../shader-data';
 
 /** shader_type 的合法值（与诊断保持一致） */
-const SHADER_TYPES = ['canvas_item', 'spatial', 'sky', 'fog', 'particles'];
+const SHADER_TYPES = GODOT_SHADER_SHADER_TYPES;
 
 /**
  * 内联补全（灰字提示）——只做「几乎不可能猜错」的三件事：
